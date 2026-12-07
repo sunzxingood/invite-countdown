@@ -4,21 +4,27 @@
 ![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
-A single-file web tool that tracks 48-hour invite redemption windows.
+A single-file web tool that tracks invite redemption windows
+(24 hours, 48 hours, or 7 days).
 
 When you invite friends to a product where an invite only counts if the
-friend redeems within 48 hours of joining, you need three times per person:
-the 24-hour follow-up, the pre-deadline nudge (deadline minus 2 hours),
-and the deadline itself. This page computes all three from one join time.
+friend redeems within a fixed window after joining, you need three times
+per person: the midpoint follow-up, the pre-deadline nudge (deadline
+minus 2 hours), and the deadline itself. This page computes all three
+from one join time and the program's window.
 
-**Live demo:** [https://sunzxingood.github.io/invite-countdown/](https://sunzxingood.github.io/invite-countdown/) — or open `index.html` locally; everything runs in your browser, nothing is uploaded.
+**Live demo:** see the website link in this repository's About section
+(GitHub Pages), or open `index.html` locally — everything runs in your
+browser, nothing is uploaded.
 
 ## Features
 
-- Add a friend by nickname + join time, with quick presets
+- Add a friend by nickname + join time + redemption window
+  (24h / 48h / 7d), with quick presets
   (now, 1h ago, 3h ago, 12h ago, same time yesterday)
-- Auto-computes the +24h follow-up, +46h pre-deadline nudge and
-  +48h deadline from a single join time
+- Auto-computes the midpoint follow-up, the pre-deadline nudge
+  (deadline minus 2 hours) and the deadline from a single join time;
+  records saved before multi-window support default to 48h
 - Status badges: pending / follow-up due / under 2 hours left /
   expired / redeemed
 - Live countdown per person, sorted by nearest deadline
@@ -32,9 +38,9 @@ and the deadline itself. This page computes all three from one join time.
 
 ## How it works
 
-1. Enter a friend's nickname and the time they joined.
-2. The page derives the +24h follow-up, +46h pre-deadline nudge and
-   +48h deadline, with a live countdown sorted by nearest deadline.
+1. Enter a friend's nickname, the time they joined, and the window.
+2. The page derives the midpoint follow-up, the pre-deadline nudge and
+   the deadline, with a live countdown sorted by nearest deadline.
 3. Copy a ready-to-send reminder with the exact deadline filled in,
    mark friends redeemed as they confirm, and export CSV anytime.
 
@@ -57,7 +63,6 @@ network requests and collects nothing.
 ## Roadmap
 
 - Optional notifications before each deadline
-- Multi-window support (24h / 48h / 7d invite programs)
 - English UI toggle
 - AI-drafted reminders: use the Grok API to draft follow-up messages
   in the sender's tone, and Grok Build to develop the features above
