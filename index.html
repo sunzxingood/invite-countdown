@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invite Countdown — 48 小时邀请兑换倒计时</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f6f4ef; color: #2b2620; padding: 16px; max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  .sub { color: #7a7264; font-size: 13px; margin-bottom: 14px; line-height: 1.6; }
+  .stats { display: flex; gap: 10px; margin-bottom: 14px; }
+  .stat { flex: 1; background: #fff; border-radius: 12px; padding: 12px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .stat .num { font-size: 26px; font-weight: 700; }
+  .stat .label { font-size: 12px; color: #7a7264; margin-top: 2px; }
+  .stat.green .num { color: #1a8f4a; }
+  .stat.red .num { color: #d93a2b; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card.urgent { border: 2px solid #d93a2b; }
+  .card.followup { border: 2px solid #e0a100; }
+  .card.expired { opacity: .55; }
+  .card.redeemed { border: 2px solid #1a8f4a; }
+  .name { font-size: 17px; font-weight: 700; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 20px; margin-left: 8px; vertical-align: 2px; }
+  .badge.pending { background: #fdf3d7; color: #8a6d1a; }
+  .badge.urgent { background: #fde3df; color: #d93a2b; }
+  .badge.followup { background: #fdf3d7; color: #8a6d1a; }
+  .badge.expired { background: #e8e4dc; color: #7a7264; }
+  .badge.redeemed { background: #dcf3e4; color: #1a8f4a; }
+  .times { font-size: 13px; color: #5c5546; line-height: 1.9; margin-top: 6px; }
+  .countdown { font-size: 15px; font-weight: 700; margin-top: 4px; }
+  .countdown.red { color: #d93a2b; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button { border: none; border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; background: #efe9dc; color: #2b2620; }
+  button.primary { background: #2b2620; color: #fff; }
+  button.green { background: #1a8f4a; color: #fff; }
+  button:active { opacity: .8; }
+  form .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  input { flex: 1; min-width: 140px; padding: 10px; border: 1px solid #ddd5c4; border-radius: 8px; font-size: 15px; background: #fff; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .chip { font-size: 12px; padding: 6px 10px; border-radius: 20px; background: #fff; border: 1px solid #ddd5c4; cursor: pointer; }
+  .empty { text-align: center; color: #7a7264; padding: 24px 0; font-size: 14px; line-height: 1.8; }
+  .foot { font-size: 12px; color: #7a7264; line-height: 1.8; margin-top: 16px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #2b2620; color: #fff; padding: 10px 18px; border-radius: 24px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<h1>✉️ Invite Countdown · 邀请兑换倒计时</h1>
+<p class="sub">Track 48-hour invite redemption windows: enter a nickname and join time, and the follow-up, pre-deadline and deadline times are computed for you.<br>口径：打开链接或注册不算，朋友<b>加入后 48 小时内兑换成功</b>才算 1 人。填昵称和加入时间，自动算 24 小时跟进与 48 小时截止。数据存本机浏览器，刷新不丢失。</p>
+
+<div class="stats">
+  <div class="stat green"><div class="num" id="statRedeemed">0</div><div class="label">已确认兑换</div></div>
+  <div class="stat"><div class="num" id="statPending">0</div><div class="label">待兑换</div></div>
+  <div class="stat red"><div class="num" id="statUrgent">0</div><div class="label">2 小时内截止</div></div>
+</div>
+
+<div class="card">
+  <form id="addForm">
+    <div class="row">
+      <input id="nickname" placeholder="朋友昵称" autocomplete="off">
+      <input id="joinTime" type="datetime-local">
+    </div>
+    <div class="chips" id="presets"></div>
+    <button type="submit" class="primary" style="width:100%">添加并算截止</button>
+  </form>
+</div>
+
+<div id="list"></div>
+
+<div class="card">
+  <div class="btns" style="margin-top:0">
+    <button id="exportCsv">导出 CSV</button>
+    <button id="copySummary">复制名单摘要</button>
+  </div>
+  <p class="foot">这个页面只负责算时间和倒计时，不会主动提醒。导出的 CSV 或名单摘要可以保存下来，或发给帮你跟进的人同步记录。</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- pure time logic (wall-clock, Asia/Shanghai) ----------
+function parseWall(iso) { // 'YYYY-MM-DDTHH:mm' -> {y,mo,d,h,mi}
+  var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || '');
+  if (!m) return null;
+  return { y:+m[1], mo:+m[2], d:+m[3], h:+m[4], mi:+m[5] };
+}
+function toMs(w) { return Date.UTC(w.y, w.mo-1, w.d, w.h, w.mi); }
+function fromMs(ms) { var t = new Date(ms); return { y:t.getUTCFullYear(), mo:t.getUTCMonth()+1, d:t.getUTCDate(), h:t.getUTCHours(), mi:t.getUTCMinutes() }; }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+var WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
+function fmt(w) {
+  var wd = WEEK[new Date(Date.UTC(w.y, w.mo-1, w.d)).getUTCDay()];
+  return w.mo + '月' + w.d + '日 ' + wd + ' ' + pad(w.h) + ':' + pad(w.mi);
+}
+function fmtISO(w) { return w.y + '-' + pad(w.mo) + '-' + pad(w.d) + 'T' + pad(w.h) + ':' + pad(w.mi); }
+function computeTimes(joinISO) {
+  var w = parseWall(joinISO);
+  if (!w) return null;
+  var base = toMs(w);
+  return {
+    join: w,
+    followup: fromMs(base + 24*3600*1000),       // +24h
+    preDeadline: fromMs(base + 46*3600*1000),    // +46h (deadline - 2h)
+    deadline: fromMs(base + 48*3600*1000)        // +48h
+  };
+}
+function statusOf(person, nowMs) {
+  if (person.redeemed) return 'redeemed';
+  var t = computeTimes(person.joinISO);
+  if (!t) return 'pending';
+  var dl = toMs(t.deadline);
+  if (nowMs >= dl) return 'expired';
+  if (dl - nowMs <= 2*3600*1000) return 'urgent';
+  if (nowMs >= toMs(t.followup)) return 'followup';
+  return 'pending';
+}
+function remainingText(person, nowMs) {
+  var t = computeTimes(person.joinISO);
+  if (!t) return '';
+  var diff = toMs(t.deadline) - nowMs;
+  if (person.redeemed) return '已兑换成功 ✓';
+  if (diff <= 0) return '已过期 ' + durText(-diff);
+  return '距截止还有 ' + durText(diff);
+}
+function durText(ms) {
+  var mins = Math.round(ms/60000);
+  var h = Math.floor(mins/60), m = mins % 60;
+  if (h >= 24) return Math.floor(h/24) + ' 天 ' + (h%24) + ' 小时';
+  if (h > 0) return h + ' 小时 ' + m + ' 分钟';
+  return m + ' 分钟';
+}
+function followupMsg(person) {
+  var t = computeTimes(person.joinISO);
+  return person.nickname + '，提醒一下，邀请要在加入后 48 小时内兑换才算成功，你的截止是 ' + fmt(t.deadline) + '。在应用的设置里找到兑换入口（Redeem）操作即可。兑换好了告诉我一声就行，卡住的话告诉我卡在哪一步，我陪你看。';
+}
+function preDeadlineMsg(person) {
+  var t = computeTimes(person.joinISO);
+  return person.nickname + '，你的邀请兑换窗口 ' + fmt(t.deadline) + ' 就到了，方便的话现在去应用设置里兑换一下，成功后回我“好了”就行。';
+}
+
+// ---------- browser UI ----------
+if (typeof document !== 'undefined') {
+  var KEY = 'invite-countdown-v1';
+  var people = [];
+  try { people = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { people = []; }
+  function save() { localStorage.setItem(KEY, JSON.stringify(people)); }
+  function nowWallMs() {
+    var n = new Date();
+    return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate(), n.getHours(), n.getMinutes(), n.getSeconds());
+  }
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    setTimeout(function(){ el.classList.remove('show'); }, 1800);
+  }
+  function copyText(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, function(){ toast('复制失败，请长按手动复制'); });
+    } else { toast('当前浏览器不支持自动复制'); }
+  }
+  var BADGE = { pending:'待兑换', followup:'已到跟进点', urgent:'2 小时内截止', expired:'已过期', redeemed:'已兑换成功' };
+  function render() {
+    var now = nowWallMs();
+    var sorted = people.slice().sort(function(a,b){
+      var ra = a.redeemed ? 1 : 0, rb = b.redeemed ? 1 : 0;
+      if (ra !== rb) return ra - rb;
+      return toMs(computeTimes(a.joinISO).deadline) - toMs(computeTimes(b.joinISO).deadline);
+    });
+    var nR = 0, nP = 0, nU = 0;
+    people.forEach(function(p){
+      var s = statusOf(p, now);
+      if (s === 'redeemed') nR++; else if (s === 'urgent') { nU++; nP++; } else if (s === 'pending' || s === 'followup') nP++;
+    });
+    document.getElementById('statRedeemed').textContent = nR;
+    document.getElementById('statPending').textContent = nP;
+    document.getElementById('statUrgent').textContent = nU;
+    var list = document.getElementById('list');
+    if (!sorted.length) {
+      list.innerHTML = '<div class="card empty">还没有朋友记录。<br>在上方填昵称和加入时间，或点一个快捷时间。</div>';
+      return;
+    }
+    list.innerHTML = '';
+    sorted.forEach(function(p){
+      var t = computeTimes(p.joinISO);
+      var s = statusOf(p, now);
+      var div = document.createElement('div');
+      div.className = 'card ' + s;
+      div.innerHTML =
+        '<div><span class="name"></span><span class="badge ' + s + '">' + BADGE[s] + '</span></div>' +
+        '<div class="times">加入：' + fmt(t.join) + '<br>24 小时跟进：' + fmt(t.followup) + '<br>截止前提醒：' + fmt(t.preDeadline) + '<br>48 小时截止：' + fmt(t.deadline) + '</div>' +
+        '<div class="countdown' + (s === 'urgent' ? ' red' : '') + '">' + remainingText(p, now) + (s === 'followup' ? ' · 已到跟进点，点下面复制跟进话术' : '') + '</div>';
+      div.querySelector('.name').textContent = p.nickname;
+      var btns = document.createElement('div'); btns.className = 'btns';
+      function mkBtn(label, cls, fn) {
+        var b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls;
+        b.addEventListener('click', fn); btns.appendChild(b);
+      }
+      if (!p.redeemed) mkBtn('标记已兑换成功', 'green', function(){ p.redeemed = true; save(); render(); toast(p.nickname + ' 已记为兑换成功'); });
+      else mkBtn('撤销已兑换', '', function(){ p.redeemed = false; save(); render(); });
+      mkBtn('复制跟进话术', '', function(){ copyText(followupMsg(p), '跟进话术已复制'); });
+      mkBtn('复制截止前话术', '', function(){ copyText(preDeadlineMsg(p), '截止前话术已复制'); });
+      mkBtn('删除', '', function(){ people = people.filter(function(x){ return x !== p; }); save(); render(); });
+      div.appendChild(btns);
+      list.appendChild(div);
+    });
+  }
+  // presets: relative join times, computed at click time from the local wall clock
+  function wallNowMinus(minutesAgo) {
+    var n = new Date();
+    var w = { y:n.getFullYear(), mo:n.getMonth()+1, d:n.getDate(), h:n.getHours(), mi:n.getMinutes() };
+    return fmtISO(fromMs(toMs(w) - minutesAgo*60000));
+  }
+  var presets = [
+    { label: '现在加入', minutesAgo: 0 },
+    { label: '1 小时前加入', minutesAgo: 60 },
+    { label: '3 小时前加入', minutesAgo: 180 },
+    { label: '12 小时前加入', minutesAgo: 720 },
+    { label: '昨天同一时间加入', minutesAgo: 1440 }
+  ];
+  var presetBox = document.getElementById('presets');
+  presets.forEach(function(pr){
+    var c = document.createElement('span'); c.className = 'chip'; c.textContent = pr.label;
+    c.addEventListener('click', function(){
+      document.getElementById('joinTime').value = wallNowMinus(pr.minutesAgo);
+      document.getElementById('nickname').focus();
+    });
+    presetBox.appendChild(c);
+  });
+  document.getElementById('addForm').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var name = document.getElementById('nickname').value.trim();
+    var jt = document.getElementById('joinTime').value;
+    if (!name) { toast('先填朋友昵称'); return; }
+    if (!computeTimes(jt)) { toast('先选加入时间'); return; }
+    people.push({ nickname: name, joinISO: jt, redeemed: false });
+    save(); render();
+    document.getElementById('nickname').value = '';
+    toast(name + ' 已添加，截止 ' + fmt(computeTimes(jt).deadline));
+  });
+  document.getElementById('exportCsv').addEventListener('click', function(){
+    var rows = [['朋友（昵称）','加入时间','24小时跟进','48小时截止','状态']];
+    people.forEach(function(p){
+      var t = computeTimes(p.joinISO);
+      rows.push([p.nickname, fmt(t.join), fmt(t.followup), fmt(t.deadline), p.redeemed ? '已兑换成功' : '待确认兑换']);
+    });
+    function esc(v){ return '"' + String(v).replace(/"/g, '""') + '"'; }
+    var csv = rows.map(function(r){ return r.map(esc).join(','); }).join('\n');
+    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'invitation-countdown.csv'; a.click();
+    toast('CSV 已导出');
+  });
+  document.getElementById('copySummary').addEventListener('click', function(){
+    var now = nowWallMs();
+    var lines = people.map(function(p){
+      var t = computeTimes(p.joinISO);
+      return p.nickname + '：' + fmt(t.join) + ' 加入，截止 ' + fmt(t.deadline) + '，' + (p.redeemed ? '已兑换成功' : remainingText(p, now));
+    });
+    copyText(lines.join('\n') || '（暂无记录）', '名单摘要已复制');
+  });
+  render();
+  setInterval(render, 60000);
+}
+</script>
+</body>
+</html>
