@@ -59,3 +59,16 @@ network requests and collects nothing.
 - Optional notifications before each deadline
 - Multi-window support (24h / 48h / 7d invite programs)
 - English UI toggle
+- AI-drafted reminders: use the Grok API to draft follow-up messages
+  in the sender's tone, and Grok Build to develop the features above
+  against this live tool
+
+## Why I built it
+
+I invited friends to a new AI assistant and had no way to see who had
+actually redeemed. I built this in an evening to run the follow-ups
+without missing anyone's 48-hour window.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
