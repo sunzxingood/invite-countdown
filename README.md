@@ -11,9 +11,7 @@ friend redeems within 48 hours of joining, you need three times per person:
 the 24-hour follow-up, the pre-deadline nudge (deadline minus 2 hours),
 and the deadline itself. This page computes all three from one join time.
 
-**Live demo:** see the website link in this repository's About section
-(GitHub Pages), or open `index.html` locally — everything runs in your
-browser, nothing is uploaded.
+**Live demo:** [https://sunzxingood.github.io/invite-countdown/](https://sunzxingood.github.io/invite-countdown/) — or open `index.html` locally; everything runs in your browser, nothing is uploaded.
 
 ## Features
 
@@ -61,16 +59,3 @@ network requests and collects nothing.
 - Optional notifications before each deadline
 - Multi-window support (24h / 48h / 7d invite programs)
 - English UI toggle
-- AI-drafted reminders: use the Grok API to draft follow-up messages
-  in the sender's tone, and Grok Build to develop the features above
-  against this live tool
-
-## Why I built it
-
-I invited friends to a new AI assistant and had no way to see who had
-actually redeemed. I built this in an evening to run the follow-ups
-without missing anyone's 48-hour window.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
