@@ -74,6 +74,10 @@ I invited friends to a new AI assistant and had no way to see who had
 actually redeemed. I built this in an evening to run the follow-ups
 without missing anyone's 48-hour window.
 
+## Author
+
+Joseph Sun — GitHub [@sunzxingood](https://github.com/sunzxingood) · X [@sunzxingood](https://x.com/sunzxingood)
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
