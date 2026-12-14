@@ -33,6 +33,9 @@ browser, nothing is uploaded.
 - Mark friends redeemed, with a stats header
   (redeemed / pending / urgent)
 - CSV export and a copyable summary
+- Chinese / English UI toggle (top-right button); the choice is
+  remembered, and dates, badges, reminder messages and CSV headers
+  follow the selected language
 - Data persists in `localStorage`; no backend, no accounts,
   no tracking
 
@@ -52,7 +55,7 @@ browser, nothing is uploaded.
 
 ## Tech
 
-Vanilla HTML/CSS/JavaScript in one file (~14 KB), `localStorage`
+Vanilla HTML/CSS/JavaScript in one file (~22 KB), `localStorage`
 persistence, zero dependencies, no build step, no backend.
 
 ## Privacy
@@ -63,7 +66,6 @@ network requests and collects nothing.
 ## Roadmap
 
 - Optional notifications before each deadline
-- English UI toggle
 - AI-drafted reminders: use the Grok API to draft follow-up messages
   in the sender's tone, and Grok Build to develop the features above
   against this live tool
