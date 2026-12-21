@@ -83,6 +83,7 @@
   <div class="btns" style="margin-top:0">
     <button id="exportCsv"></button>
     <button id="copySummary"></button>
+    <button id="notifyToggle"></button>
   </div>
   <p class="foot" id="foot"></p>
 </div>
@@ -112,7 +113,12 @@ var STR = {
     nickname: '朋友昵称', ariaWindow: '兑换窗口',
     win24: '24 小时窗口', win48: '48 小时窗口', win168: '7 天窗口',
     add: '添加并算截止', exportCsv: '导出 CSV', copySummary: '复制名单摘要',
-    foot: '这个页面只负责算时间和倒计时，不会主动提醒。导出的 CSV 或名单摘要可以保存下来，或发给帮你跟进的人同步记录。',
+    foot: '开启浏览器通知后，页面开着时会在截止前 2 小时和截止时各提醒一次（关掉页面则不会提醒）。导出的 CSV 或名单摘要可以保存下来，或发给帮你跟进的人同步记录。',
+    notifyEnable: '开启截止前通知', notifyOn: '通知已开启（点此关闭）', notifyUnsupported: '此浏览器不支持通知',
+    notifyEnabledToast: '通知已开启：截止前 2 小时和截止时提醒（页面需保持打开）',
+    notifyOffToast: '通知已关闭',
+    notifyDeniedToast: '通知权限被拒绝，请在浏览器站点设置里允许通知后再试',
+    notifyPreTitle: '邀请兑换快截止了', notifyDeadlineTitle: '邀请兑换已截止',
     empty: '还没有朋友记录。<br>在上方填昵称和加入时间，或点一个快捷时间。',
     join: '加入', windowWord: '窗口', followupT: '中点跟进', preT: '截止前提醒', deadlineT: '截止',
     followupHint: ' · 已到跟进点，点下面复制跟进话术',
@@ -136,7 +142,12 @@ var STR = {
     nickname: "Friend's nickname", ariaWindow: 'Redemption window',
     win24: '24-hour window', win48: '48-hour window', win168: '7-day window',
     add: 'Add & compute deadline', exportCsv: 'Export CSV', copySummary: 'Copy summary',
-    foot: 'This page only computes times and countdowns; it does not send reminders. Save the exported CSV or summary, or share it with whoever helps you follow up.',
+    foot: 'With browser notifications on, this page alerts you 2 hours before each deadline and at the deadline itself, as long as the page stays open. Save the exported CSV or summary, or share it with whoever helps you follow up.',
+    notifyEnable: 'Enable deadline notifications', notifyOn: 'Notifications on (tap to turn off)', notifyUnsupported: 'Notifications not supported here',
+    notifyEnabledToast: 'Notifications on: alerts 2h before and at each deadline (keep the page open)',
+    notifyOffToast: 'Notifications off',
+    notifyDeniedToast: 'Notification permission denied — allow notifications in your browser site settings, then try again',
+    notifyPreTitle: 'Invite redemption closing soon', notifyDeadlineTitle: 'Invite redemption window closed',
     empty: 'No friends yet.<br>Enter a nickname and join time above, or tap a quick preset.',
     join: 'Joined', windowWord: 'window', followupT: 'Midpoint follow-up', preT: 'Pre-deadline nudge', deadlineT: 'Deadline',
     followupHint: ' · Follow-up due — copy the message below',
@@ -223,10 +234,64 @@ function preDeadlineMsg(person) {
   return person.nickname + '，你的邀请兑换窗口 ' + fmt(tm.deadline) + ' 就到了，方便的话现在去应用设置里兑换一下，成功后回我“好了”就行。';
 }
 
+// Which deadline notifications are due right now for one person.
+// 'pre' fires in [deadline-2h, deadline); 'deadline' in [deadline, deadline+1h),
+// so reopening the page long after expiry does not replay stale alerts.
+function dueNotifications(person, nowMs) {
+  if (!person || person.redeemed) return [];
+  var tm = computeTimes(person.joinISO, windowOf(person));
+  if (!tm) return [];
+  var pre = toMs(tm.preDeadline), dl = toMs(tm.deadline), due = [];
+  if (nowMs >= pre && nowMs < dl) due.push('pre');
+  if (nowMs >= dl && nowMs < dl + 3600*1000) due.push('deadline');
+  return due;
+}
+function notifyKey(person, event) {
+  return person.nickname + '|' + person.joinISO + '|' + windowOf(person) + '|' + event;
+}
+function notifyBody(person, event) {
+  var tm = computeTimes(person.joinISO, windowOf(person));
+  if (LANG === 'en') return event === 'pre'
+    ? person.nickname + ' has under 2 hours left — deadline ' + fmt(tm.deadline) + '.'
+    : person.nickname + "'s redemption window closed at " + fmt(tm.deadline) + '.';
+  return event === 'pre'
+    ? person.nickname + ' 只剩不到 2 小时，截止 ' + fmt(tm.deadline) + '。'
+    : person.nickname + ' 的兑换窗口已于 ' + fmt(tm.deadline) + ' 截止。';
+}
+
 // ---------- browser UI ----------
 if (typeof document !== 'undefined') {
   var KEY = 'invite-countdown-v1';
   var LANG_KEY = 'invite-countdown-lang';
+  var NOTIFY_KEY = 'invite-countdown-notify';
+  var NOTIFIED_KEY = 'invite-countdown-notified';
+  var notifyOn = false;
+  try { notifyOn = localStorage.getItem(NOTIFY_KEY) === '1'; } catch (e) {}
+  var notified = {};
+  try { notified = JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '{}'); } catch (e) { notified = {}; }
+  function notificationsSupported() { return typeof Notification !== 'undefined'; }
+  function checkNotifications() {
+    if (!notifyOn || !notificationsSupported() || Notification.permission !== 'granted') return;
+    var now = nowWallMs(), changed = false;
+    people.forEach(function(p){
+      dueNotifications(p, now).forEach(function(event){
+        var key = notifyKey(p, event);
+        if (notified[key]) return;
+        try {
+          new Notification(event === 'pre' ? t('notifyPreTitle') : t('notifyDeadlineTitle'),
+            { body: notifyBody(p, event), tag: key });
+        } catch (e) { return; }
+        notified[key] = now; changed = true;
+      });
+    });
+    if (changed) { try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify(notified)); } catch (e) {} }
+  }
+  function refreshNotifyBtn() {
+    var btn = document.getElementById('notifyToggle');
+    if (!notificationsSupported()) { btn.textContent = t('notifyUnsupported'); btn.disabled = true; return; }
+    btn.disabled = false;
+    btn.textContent = (notifyOn && Notification.permission === 'granted') ? t('notifyOn') : t('notifyEnable');
+  }
   try { var savedLang = localStorage.getItem(LANG_KEY); if (savedLang === 'en' || savedLang === 'zh') LANG = savedLang; } catch (e) {}
   var people = [];
   try { people = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { people = []; }
@@ -327,6 +392,7 @@ if (typeof document !== 'undefined') {
     document.getElementById('addBtn').textContent = t('add');
     document.getElementById('exportCsv').textContent = t('exportCsv');
     document.getElementById('copySummary').textContent = t('copySummary');
+    refreshNotifyBtn();
     document.getElementById('foot').textContent = t('foot');
     document.getElementById('langToggle').textContent = LANG === 'en' ? '中文' : 'EN';
     buildPresets();
@@ -370,8 +436,26 @@ if (typeof document !== 'undefined') {
     });
     copyText(lines.join('\n') || t('noRecords'), t('summaryDone'));
   });
+  document.getElementById('notifyToggle').addEventListener('click', function(){
+    if (!notificationsSupported()) { toast(t('notifyUnsupported')); return; }
+    if (notifyOn && Notification.permission === 'granted') {
+      notifyOn = false;
+      try { localStorage.setItem(NOTIFY_KEY, '0'); } catch (e) {}
+      refreshNotifyBtn(); toast(t('notifyOffToast')); return;
+    }
+    Notification.requestPermission().then(function(perm){
+      if (perm === 'granted') {
+        notifyOn = true;
+        try { localStorage.setItem(NOTIFY_KEY, '1'); } catch (e) {}
+        refreshNotifyBtn(); toast(t('notifyEnabledToast')); checkNotifications();
+      } else {
+        toast(t('notifyDeniedToast'));
+      }
+    });
+  });
   applyLang();
-  setInterval(render, 60000);
+  checkNotifications();
+  setInterval(function(){ render(); checkNotifications(); }, 60000);
 }
 </script>
 </body>

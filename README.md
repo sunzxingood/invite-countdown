@@ -32,6 +32,9 @@ browser, nothing is uploaded.
   with the exact deadline filled in
 - Mark friends redeemed, with a stats header
   (redeemed / pending / urgent)
+- Optional browser notifications 2 hours before each deadline and
+  at the deadline itself (while the page stays open); each alert
+  fires once per person, and redeemed friends stay silent
 - CSV export and a copyable summary
 - Chinese / English UI toggle (top-right button); the choice is
   remembered, and dates, badges, reminder messages and CSV headers
@@ -55,7 +58,7 @@ browser, nothing is uploaded.
 
 ## Tech
 
-Vanilla HTML/CSS/JavaScript in one file (~22 KB), `localStorage`
+Vanilla HTML/CSS/JavaScript in one file (~26 KB), `localStorage`
 persistence, zero dependencies, no build step, no backend.
 
 ## Privacy
@@ -65,7 +68,6 @@ network requests and collects nothing.
 
 ## Roadmap
 
-- Optional notifications before each deadline
 - AI-drafted reminders: use the Grok API to draft follow-up messages
   in the sender's tone, and Grok Build to develop the features above
   against this live tool
