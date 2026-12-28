@@ -17,6 +17,13 @@ from one join time and the program's window.
 (GitHub Pages), or open `index.html` locally — everything runs in your
 browser, nothing is uploaded.
 
+## Screenshot
+
+![Invite Countdown showing sample friends in urgent, follow-up due, pending and redeemed states](docs/screenshot.png)
+
+*Sample data shown for illustration. The live demo starts empty, and
+everything you add stays in your own browser's local storage.*
+
 ## Features
 
 - Add a friend by nickname + join time + redemption window
